@@ -747,10 +747,13 @@ open class ChatMessageItemView: ListViewItemNode, ChatMessageItemNodeProtocol {
         self.item = nil
         self.scrollTiltProvider = nil
         self.frame = CGRect()
+        self.alpha = 1.0
     }
     
     open func setupItem(_ item: ChatMessageItem, synchronousLoad: Bool) {
         self.item = item
+        // Wulfgram: a message the server deleted and Wulfgram kept is drawn half-transparent.
+        self.alpha = item.message.wulfgramIsDeleted ? 0.5 : 1.0
     }
     
     open func updateAccessibilityData(_ accessibilityData: ChatMessageAccessibilityData) {

@@ -136,6 +136,10 @@ private func pushStoriesAreSeen(postbox: Postbox, network: Network, stateManager
     guard let inputPeer = apiInputPeer(peer) else {
         return .complete()
     }
+    if WulfgramSettings.ghostNoStoryViews {
+        // Wulfgram ghost mode: the story is seen here, the server is not told.
+        return .complete()
+    }
     return requestRetryingTransientErrors(network.request(Api.functions.stories.readStories(peer: inputPeer, maxId: operation.storyId)), once: once, logTag: "SynchronizeViewStories", describe: { "stories.readStories" })
     |> `catch` { _ -> Signal<[Int32], NoError> in
         return .single([])

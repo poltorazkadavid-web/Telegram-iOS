@@ -337,7 +337,7 @@ func historyFillCandidates(transaction: Transaction, peer: Peer, peerInput: Fetc
         storedIds = []
     }
     return storedIds.filter { id in
-        return id.peerId == peer.id && id.namespace == namespace && filledRange.contains(id.id) && !answerIds.contains(id)
+        return id.peerId == peer.id && id.namespace == namespace && filledRange.contains(id.id) && !answerIds.contains(id) && !WulfgramMessageRetention.isRetainedDeleted(transaction: transaction, id: id)
     }
 }
 

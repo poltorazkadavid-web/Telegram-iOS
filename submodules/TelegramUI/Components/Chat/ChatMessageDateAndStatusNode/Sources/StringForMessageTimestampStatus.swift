@@ -117,7 +117,25 @@ public func messageTimestampStatusAuthorTitle(context: AccountContext, message: 
     return authorTitle
 }
 
+/// Wulfgram: the time of a message the server deleted and Wulfgram kept reads "deleted 12:34".
 public func stringForMessageTimestampStatus(
+    context: AccountContext,
+    message: EngineMessage,
+    dateTimeFormat: PresentationDateTimeFormat,
+    nameDisplayOrder: PresentationPersonNameOrder,
+    strings: PresentationStrings,
+    format: MessageTimestampStatusFormat = .regular,
+    associatedData: ChatMessageItemAssociatedData,
+    ignoreAuthor: Bool = false
+) -> String {
+    let value = wulfgramUnlabeledStringForMessageTimestampStatus(context: context, message: message, dateTimeFormat: dateTimeFormat, nameDisplayOrder: nameDisplayOrder, strings: strings, format: format, associatedData: associatedData, ignoreAuthor: ignoreAuthor)
+    if message.wulfgramIsDeleted {
+        return WulfgramStrings(languageCode: strings.primaryComponent.languageCode).deletedLabel + " " + value
+    }
+    return value
+}
+
+private func wulfgramUnlabeledStringForMessageTimestampStatus(
     context: AccountContext,
     message: EngineMessage,
     dateTimeFormat: PresentationDateTimeFormat,

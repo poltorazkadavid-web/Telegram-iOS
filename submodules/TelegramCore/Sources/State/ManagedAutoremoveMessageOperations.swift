@@ -81,7 +81,11 @@ func managedAutoremoveMessageOperations(network: Network, postbox: Postbox, isRe
                 |> then(postbox.transaction { transaction -> Void in
                     Logger.shared.log("Autoremove", "Performing autoremove for \(entry.messageId), isRemove: \(isRemove)")
 
-                    if let message = transaction.getMessage(entry.messageId) {
+                    if let message = transaction.getMessage(entry.messageId), WulfgramSettings.keepSelfDestructingMedia, message.flags.contains(.Incoming) {
+                        // Wulfgram: an incoming timed message stays as it is; only its timer is dropped.
+                        transaction.clearTimestampBasedAttribute(id: entry.messageId, tag: tag)
+                        Logger.shared.log("Autoremove", "Wulfgram kept \(entry.messageId)")
+                    } else if let message = transaction.getMessage(entry.messageId) {
                         if message.id.peerId.namespace == Namespaces.Peer.SecretChat || isRemove {
                             _internal_deleteMessages(transaction: transaction, mediaBox: postbox.mediaBox, ids: [entry.messageId])
                         } else {

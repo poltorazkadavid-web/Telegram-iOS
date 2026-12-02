@@ -330,6 +330,10 @@ private func pushPeerReadState(network: Network, postbox: Postbox, stateManager:
                     |> mapToSignal { _ -> Signal<Void, NoError> in
                         return .complete()
                     }
+                    if WulfgramSettings.ghostNoReadReceipts {
+                        // Wulfgram ghost mode: the chat is read here, the server is not told.
+                        pushSignal = .complete()
+                    }
                     if markedUnread {
                         pushSignal = pushSignal
                         |> then(readStateRequestRetryingTransientErrors(network.request(Api.functions.messages.markDialogUnread(flags: 1 << 0, parentPeer: nil, peer: .inputDialogPeer(.init(peer: inputPeer)))), describe: { "\(peerId): markDialogUnread" })
@@ -361,6 +365,10 @@ private func pushPeerReadState(network: Network, postbox: Postbox, stateManager:
                             }
                         }
                         return .complete()
+                    }
+                    if WulfgramSettings.ghostNoReadReceipts {
+                        // Wulfgram ghost mode: the chat is read here, the server is not told.
+                        pushSignal = .complete()
                     }
 
                     if markedUnread {

@@ -1,6 +1,30 @@
 import Foundation
 import UIKit
 
+/// Wulfgram: the font family chosen in Settings ▸ Wulfgram (the key `WulfgramSettings.fontFamilyKey` in TelegramCore,
+/// which Display cannot import). Read once per launch.
+private let wulfgramFontFamily: String? = {
+    guard let value = UserDefaults.standard.string(forKey: "wulfgram.fontFamily"), !value.isEmpty else {
+        return nil
+    }
+    return value
+}()
+
+private func wulfgramCustomFont(size: CGFloat, weight: UIFont.Weight, italic: Bool = false) -> UIFont? {
+    guard let family = wulfgramFontFamily else {
+        return nil
+    }
+    var descriptor = UIFontDescriptor(fontAttributes: [
+        .family: family,
+        .traits: [UIFontDescriptor.TraitKey.weight: weight]
+    ])
+    if italic, let italicDescriptor = descriptor.withSymbolicTraits(.traitItalic) {
+        descriptor = italicDescriptor
+    }
+    let font = UIFont(descriptor: descriptor, size: size)
+    return font.familyName == family ? font : nil
+}
+
 public struct Font {
     public enum Design {
         case regular
@@ -165,6 +189,10 @@ public struct Font {
         if let cachedFont = self.cache.get(key) {
             return cachedFont
         }
+        if case .regular = design, let customFont = wulfgramCustomFont(size: size, weight: weight.weight, italic: traits.contains(.italic)) {
+            self.cache.set(customFont, key: key)
+            return customFont
+        }
         if #available(iOS 13.0, *), design != .camera {
             let descriptor: UIFontDescriptor
             if #available(iOS 14.0, *) {
@@ -289,18 +317,30 @@ public struct Font {
     }
     
     public static func regular(_ size: CGFloat) -> UIFont {
+        if let customFont = wulfgramCustomFont(size: size, weight: .regular) {
+            return customFont
+        }
         return UIFont.systemFont(ofSize: size)
     }
     
     public static func medium(_ size: CGFloat) -> UIFont {
+        if let customFont = wulfgramCustomFont(size: size, weight: .medium) {
+            return customFont
+        }
         return UIFont.systemFont(ofSize: size, weight: UIFont.Weight.medium)
     }
     
     public static func semibold(_ size: CGFloat) -> UIFont {
+        if let customFont = wulfgramCustomFont(size: size, weight: .semibold) {
+            return customFont
+        }
         return UIFont.systemFont(ofSize: size, weight: UIFont.Weight.semibold)
     }
     
     public static func bold(_ size: CGFloat) -> UIFont {
+        if let customFont = wulfgramCustomFont(size: size, weight: .bold) {
+            return customFont
+        }
         if #available(iOS 8.2, *) {
             return UIFont.boldSystemFont(ofSize: size)
         } else {

@@ -1,0 +1,84 @@
+name: Wulfgram IPA
+
+# Builds an unsigned-for-distribution Wulfgram .ipa (signed with the repository's fake development identity), for
+# re-signing on your own Apple ID with Sideloadly or AltStore. Start it by hand: Actions > Wulfgram IPA > Run workflow.
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   WULFGRAM_API_ID    your api_id from https://my.telegram.org/apps
+#   WULFGRAM_API_HASH  your api_hash from the same page
+#
+# The bundle id stays ph.telegra.Telegraph: the fake provisioning profiles in build-system/fake-codesigning are made for
+# it. Sideloadly / AltStore give the app your own bundle id when they re-sign it.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    # The project pins Xcode in versions.json; the newest Xcode on the runner is used with --overrideXcodeVersion.
+    runs-on: macos-latest
+    timeout-minutes: 360
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: 'recursive'
+          fetch-depth: '0'
+
+      - name: Select the newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Using $XCODE (versions.json wants $(python3 -c 'import json;print(json.load(open("versions.json"))["xcode"])'))"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Write the build configuration
+        env:
+          API_ID: ${{ secrets.WULFGRAM_API_ID }}
+          API_HASH: ${{ secrets.WULFGRAM_API_HASH }}
+        run: |
+          if [ -z "$API_ID" ] || [ -z "$API_HASH" ]; then
+            echo "Set the WULFGRAM_API_ID and WULFGRAM_API_HASH repository secrets first." >&2
+            exit 1
+          fi
+          python3 - <<'EOF'
+          import json, os
+          config = json.load(open("build-system/appstore-configuration.json"))
+          config.update({
+              "api_id": os.environ["API_ID"],
+              "api_hash": os.environ["API_HASH"],
+              "is_internal_build": "false",
+              "is_appstore_build": "false",
+              "appstore_id": "0",
+              "premium_iap_product_id": "",
+              "enable_siri": False,
+              "enable_icloud": False,
+          })
+          json.dump(config, open("build-system/wulfgram-configuration.json", "w"), indent=2)
+          EOF
+
+      - name: Build
+        run: |
+          set -x
+          # Source paths end up in the binary, so build from a stable path.
+          sudo mkdir -p /Users/Shared
+          cp -R "$GITHUB_WORKSPACE" /Users/Shared/wulfgram
+          cd /Users/Shared/wulfgram
+          BUILD_NUMBER=$(( $(git rev-list --count HEAD) + $(cat build_number_offset) ))
+          python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
+          python3 -u build-system/Make/Make.py \
+            --overrideXcodeVersion \
+            --bazelUserRoot=/private/var/tmp/_bazel_wulfgram \
+            build \
+            --configurationPath=build-system/wulfgram-configuration.json \
+            --codesigningInformationPath=build-system/fake-codesigning \
+            --configuration=release_arm64 \
+            --buildNumber="$BUILD_NUMBER"
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp bazel-bin/Telegram/Telegram.ipa "$GITHUB_WORKSPACE/out/Wulfgram.ipa"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Wulfgram-ipa
+          path: out/Wulfgram.ipa
+          retention-days: 14

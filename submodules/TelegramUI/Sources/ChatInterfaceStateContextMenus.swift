@@ -1367,6 +1367,25 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
             }
         }
         
+        // Wulfgram: the texts an edited message had before.
+        if let wulfgramHistory = message.wulfgramEditHistory, !wulfgramHistory.entries.isEmpty {
+            let wulfgramStrings = WulfgramStrings(languageCode: chatPresentationInterfaceState.strings.primaryComponent.languageCode)
+            actions.append(.action(ContextMenuActionItem(text: wulfgramStrings.editHistoryTitle, icon: { theme in
+                return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Edit"), color: theme.actionSheet.primaryTextColor)
+            }, action: { c, _ in
+                c?.dismiss(completion: {
+                    let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                    var lines: [String] = []
+                    for entry in wulfgramHistory.entries.reversed() {
+                        let date = stringForMediumDate(timestamp: entry.replacedAt, strings: presentationData.strings, dateTimeFormat: presentationData.dateTimeFormat)
+                        lines.append("\(wulfgramStrings.editHistoryReplaced) \(date):\n\(entry.text)")
+                    }
+                    lines.insert("\(wulfgramStrings.editHistoryCurrent):\n\(message.text)", at: 0)
+                    controllerInteraction.presentController(textAlertController(context: context, title: wulfgramStrings.editHistoryTitle, text: lines.joined(separator: "\n\n"), actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), nil)
+                })
+            })))
+        }
+
         let isCopyProtected = chatPresentationInterfaceState.copyProtectionEnabled || message.isCopyProtected()
         if !messageText.isEmpty || richMessageMarkdown != nil || (resourceAvailable && isImage) || diceEmoji != nil {
             if !isExpired {

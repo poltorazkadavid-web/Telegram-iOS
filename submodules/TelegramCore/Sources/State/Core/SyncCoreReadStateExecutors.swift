@@ -160,7 +160,7 @@ private func syncCorePeerReadPush(postbox: Postbox, network: Network, peerId: Pe
             guard let inputPeer = apiInputPeer(peer) else {
                 return .single(.failed(error: .transient))
             }
-            let read: Signal<Void, SyncCoreRequestError>
+            var read: Signal<Void, SyncCoreRequestError>
             switch inputPeer {
             case let .inputPeerChannel(inputPeerChannelData):
                 read = syncCoreReadStateRequest(network.request(Api.functions.channels.readHistory(channel: Api.InputChannel.inputChannel(.init(channelId: inputPeerChannelData.channelId, accessHash: inputPeerChannelData.accessHash)), maxId: maxIncomingReadId)))
@@ -176,6 +176,10 @@ private func syncCorePeerReadPush(postbox: Postbox, network: Network, peerId: Pe
                     }
                     return Void()
                 }
+            }
+            if WulfgramSettings.ghostNoReadReceipts {
+                // Wulfgram ghost mode: the chat is read here, the server is not told.
+                read = .single(Void())
             }
             if markedUnread {
                 sent = read
